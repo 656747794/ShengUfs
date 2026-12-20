@@ -680,7 +680,7 @@ static bool hostStoreOpen (uint64_t first, uint64_t blocks)
   return true;
 }
 
-static IOReturn hostWrite4k (uint8_t lun, uint64_t lba, uint32_t blocks, const void *src, bool fua = false);
+static IOReturn hostWrite4k (uint8_t lun, uint64_t lba, uint32_t blocks, const void *src, bool fua);
 
 // Write one caller-validated range through the same WRITE(10)/FUA path as the store and log windows.
 static IOReturn hostWriteAux4k (uint64_t lba, uint32_t blocks, const void *src, bool fua = false)
