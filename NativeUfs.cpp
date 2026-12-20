@@ -2078,7 +2078,7 @@ extern "C" int native_ufs_store_sync (void)
   storeAccount (&native_ufs_store_sync_ops, &native_ufs_store_sync_ticks, t0, 's', 0);
   return ok;
 }
-+// ---- Hand the next boot back to slot a -----------------------------------------------------------------------------
+// ---- Hand the next boot back to slot a -----------------------------------------------------------------------------
 // The stock sheng ABL boots slot b once after bootctl arms it, but when its retry count reaches zero it stops in fastboot
 // instead of falling back to slot a. A normal macOS shutdown or restart therefore rewrites both GPT copies to the state
 // fastboot set_active a leaves: canonical slot type GUIDs and the slot-a attributes stock HyperOS boots with. Reads use
@@ -2093,14 +2093,11 @@ static void slotPut32 (uint8_t *at, uint32_t value)
 {
   at[0] = uint8_t (value); at[1] = uint8_t (value >> 8); at[2] = uint8_t (value >> 16); at[3] = uint8_t (value >> 24);
 }
-static bool slotNameIs (const uint8_t *entry, const char *name)
+static bool slotNameIs (const uint8_t *entry, const char *name, unsigned length)
 {
-  for (unsigned i = 0; i < 36; ++i) {
-    const uint8_t c = static_cast<uint8_t> (name[i]);
-    if (entry[56 + 2 * i] != c || entry[57 + 2 * i] != 0) return false;
-    if (!c) return true;
-  }
-  return false;
+  for (unsigned i = 0; i < length; ++i)
+    if (entry[56 + 2 * i] != static_cast<uint8_t> (name[i]) || entry[57 + 2 * i] != 0) return false;
+  return entry[56 + 2 * length] == 0 && entry[57 + 2 * length] == 0;
 }
 // Patch the two slot entries in one entry array. 0 = both found, *changed says whether any byte differs.
 static int slotPatchEntries (uint8_t *entries, uint32_t count, uint32_t entrySize, uint64_t *oldA, uint64_t *oldB, bool *changed)
@@ -2110,13 +2107,13 @@ static int slotPatchEntries (uint8_t *entries, uint32_t count, uint32_t entrySiz
   *changed = false;
   for (uint32_t i = 0; i < count; ++i) {
     uint8_t *entry = entries + i * entrySize;
-    if (slotNameIs (entry, "boot_a")) {
+    if (slotNameIs (entry, "boot_a", 6)) {
       if (a) return 2;
       a = true;
       *oldA = le64 (entry + 48);
       if (memcmp (entry, kSlotBootAType, 16) != 0) { memcpy (entry, kSlotBootAType, 16); *changed = true; }
       if (le64 (entry + 48) != kSlotBootAAttr) { uint64_t v = kSlotBootAAttr; for (unsigned j = 0; j < 8; ++j) entry[48 + j] = uint8_t (v >> (8 * j)); *changed = true; }
-    } else if (slotNameIs (entry, "boot_b")) {
+    } else if (slotNameIs (entry, "boot_b", 6)) {
       if (b) return 2;
       b = true;
       *oldB = le64 (entry + 48);
