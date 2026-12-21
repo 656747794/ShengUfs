@@ -2178,20 +2178,16 @@ extern "C" int native_ufs_slot_select_a (char *text, unsigned cap)
     slotPut32 (gSlotGptBackup + 88, backupCrc);
     slotPut32 (gSlotGptBackup + 16, 0);
     slotPut32 (gSlotGptBackup + 16, rootCrc32 (gSlotGptBackup, le32 (gSlotGptBackup + 12)));
-    // Entries first, headers last. Each write carries FUA; one cache sync closes the sequence.
-    if (hostWriteAux4k (uint8_t (bootLun), bEntriesLba, blocks, gScratch, true) != kIOReturnSuccess) { rc = 22; report ("backup entries write failed"); goto done; }
-    if (hostWriteAux4k (uint8_t (bootLun), entriesLba, blocks, gSlotGptEntries, true) != kIOReturnSuccess) { rc = 23; report ("primary entries write failed"); goto done; }
-    if (hostWriteAux4k (uint8_t (bootLun), backup, 1, gSlotGptBackup, true) != kIOReturnSuccess) { rc = 24; report ("backup header write failed"); goto done; }
-    if (hostWriteAux4k (uint8_t (bootLun), 1, 1, gSlotGptHeader, true) != kIOReturnSuccess) { rc = 25; report ("primary header write failed"); goto done; }
+    // Entries first, headers last. Write without FUA; one cache sync closes the sequence.
+    if (hostWriteAux4k (uint8_t (bootLun), bEntriesLba, blocks, gScratch, false) != kIOReturnSuccess) { rc = 22; report ("backup entries write failed"); goto done; }
+    if (hostWriteAux4k (uint8_t (bootLun), entriesLba, blocks, gSlotGptEntries, false) != kIOReturnSuccess) { rc = 23; report ("primary entries write failed"); goto done; }
+    if (hostWriteAux4k (uint8_t (bootLun), backup, 1, gSlotGptBackup, false) != kIOReturnSuccess) { rc = 24; report ("backup header write failed"); goto done; }
+    if (hostWriteAux4k (uint8_t (bootLun), 1, 1, gSlotGptHeader, false) != kIOReturnSuccess) { rc = 25; report ("primary header write failed"); goto done; }
     if (hostSyncCacheLun (uint8_t (bootLun)) != kIOReturnSuccess) { rc = 26; report ("GPT written but cache sync failed"); goto done; }
     if (text && cap) snprintf (text, cap, "GPT restored: lun=%u old a=%llx b=%llx new a=%llx b=%llx", (unsigned) bootLun, (unsigned long long) oldA, (unsigned long long) oldB,
                                (unsigned long long) newA, (unsigned long long) newB);
   }
 done:
-  if (rc == 0) {
-    gStoreGeometry.headerCrc = le32 (gSlotGptHeader + 16);
-    gStoreGeometry.entriesCrc = le32 (gSlotGptHeader + 88);
-  }
   return rc;
 }
 
